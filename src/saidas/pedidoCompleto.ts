@@ -4,7 +4,7 @@
 // (Módulo 3) ou o do licenciamento (L3) —, mais o pedido inteiro em JSON, para
 // o voltar a importar. Agrupam-se para se poder deixar algum grupo de fora.
 
-import { nomeDoPedido, pedidoParaJSON, type PedidoNaBiblioteca } from "../core/biblioteca";
+import { lotesParaPecas, nomeDoPedido, pedidoParaJSON, type PedidoNaBiblioteca } from "../core/biblioteca";
 import { ficheirosDasPecas, ficheirosDoPedidoLicenciamento } from "./pacotes";
 import { nomeSeguro } from "../ui/descarregar";
 import type { FicheiroDoPacote } from "../ui/pacote";
@@ -59,7 +59,8 @@ export const GRUPOS_DO_PACOTE: Record<PedidoNaBiblioteca["tipo"], GrupoDoPacote[
 /** Todas as peças do pedido, como saem módulo a módulo, mais o pedido inteiro em JSON. */
 export async function ficheirosDoPedido(p: PedidoNaBiblioteca, quando = new Date()): Promise<FicheiroDoPacote[]> {
   if (p.tipo === "licenciamento") return ficheirosDoPedidoLicenciamento(p.dados, quando);
-  const pecas = await ficheirosDasPecas(p.dados.lotes, p.dados.perfis, p.dados.nomeProjeto, quando);
+  // Com o projeto do Módulo 1 carimbado nos lotes, como no Módulo 3: sem ele, faltavam os objetivos.
+  const pecas = await ficheirosDasPecas(lotesParaPecas(p.dados), p.dados.perfis, p.dados.nomeProjeto, quando);
   return [
     ...pecas,
     {

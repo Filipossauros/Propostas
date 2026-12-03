@@ -103,6 +103,20 @@ export function bibliotecaVazia(): Biblioteca {
   return { schemaVersion: VERSAO_BIBLIOTECA, tipo: "biblioteca", pedidos: [], ativoId: null };
 }
 
+/**
+ * Os lotes como saem nas peças: com o nome, a descrição e a justificação
+ * (objetivos, benefícios e riscos) do Módulo 1. Os lotes não os guardam — o
+ * Módulo 1 é a fonte —, e é aqui que se carimbam, como no Módulo 3.
+ */
+export function lotesParaPecas(dados: DadosBolsa): LotesJSON {
+  return {
+    ...dados.lotes,
+    nomeProjeto: dados.nomeProjeto,
+    descricaoProjeto: dados.descricaoProjeto,
+    justificacao: dados.justificacao,
+  };
+}
+
 export function dadosBolsaIniciais(): DadosBolsa {
   return {
     nomeProjeto: "",
