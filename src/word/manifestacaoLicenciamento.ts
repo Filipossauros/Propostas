@@ -93,14 +93,49 @@ import {
   vazio,
 } from "./manifestacaoNecessidades";
 
-const RISCOS_DA_EXECUCAO_LICENCIAMENTO =
-  "atraso na disponibilização das licenças ou dos acessos; incompatibilidade técnica com os sistemas existentes; " +
-  "incumprimento dos níveis de serviço de suporte e de disponibilidade.";
+/** A disponibilidade conta só quando está ligada e se aplica (software em subscrição). */
+function disponibilidadeMedida(pedido: PedidoLicenciamento): boolean {
+  return pedido.condicoes.disponibilidade.ligada && aplicabilidade("disponibilidade", pedido).aplica;
+}
 
-const MITIGACAO_LICENCIAMENTO =
-  "requisitos mínimos e condições contratuais fixados no caderno de encargos; níveis de serviço com penalizações " +
-  "associadas; acompanhamento pelo gestor do contrato, com verificação das licenças disponibilizadas e dos relatórios " +
-  "mensais de incidentes.";
+/** O relatório mensal: os incidentes (com SLA) e a disponibilidade (se medida). Vazio sem nenhum. */
+function conteudoDoRelatorioMensal(pedido: PedidoLicenciamento): string[] {
+  return [
+    ...(slaAplica(pedido) ? ["os incidentes registados, com os tempos de resposta e de resolução"] : []),
+    ...(disponibilidadeMedida(pedido) ? ["a disponibilidade apurada"] : []),
+  ];
+}
+
+/** Os riscos da execução: o incumprimento só das condições de serviço que estão ligadas. */
+function riscosDaExecucao(pedido: PedidoLicenciamento): string {
+  const servico = [
+    ...(pedido.condicoes.suporte.ligada ? ["do suporte técnico"] : []),
+    ...(disponibilidadeMedida(pedido) ? ["da disponibilidade do serviço"] : []),
+  ];
+  return (
+    "atraso na disponibilização das licenças ou dos acessos; incompatibilidade técnica com os sistemas existentes" +
+    (servico.length > 0 ? `; incumprimento das condições ${enumerar(servico)}` : "") +
+    "."
+  );
+}
+
+/** A mitigação: níveis de serviço e penalizações só quando estão ligados. */
+function mitigacao(pedido: PedidoLicenciamento): string {
+  const c = pedido.condicoes;
+  const partes = [
+    pedido.natureza === "aberta"
+      ? "requisitos mínimos e condições contratuais fixados no caderno de encargos"
+      : "identificação das licenças e condições contratuais fixadas no caderno de encargos",
+  ];
+  if (slaAplica(pedido)) partes.push(c.penalizacoes.ligada ? "níveis de serviço com penalizações associadas" : "níveis de serviço");
+  else if (c.penalizacoes.ligada) partes.push("penalizações contratuais");
+  const relatorio = conteudoDoRelatorioMensal(pedido);
+  partes.push(
+    "acompanhamento pelo gestor do contrato, com verificação das licenças disponibilizadas" +
+      (relatorio.length > 0 ? " e dos relatórios mensais" : ""),
+  );
+  return `${partes.join("; ")}.`;
+}
 
 const CONCLUSAO_CUSTO_BENEFICIO_LICENCIAMENTO =
   "Da análise efetuada resulta que a contratação permite assegurar os benefícios operacionais identificados, " +
@@ -443,8 +478,8 @@ function corpoLicenciamento(
         estimado,
       )}, sem IVA.`,
     ],
-    ["Riscos", RISCOS_DA_EXECUCAO_LICENCIAMENTO],
-    ["Mitigação", MITIGACAO_LICENCIAMENTO],
+    ["Riscos", riscosDaExecucao(pedido)],
+    ["Mitigação", mitigacao(pedido)],
   ];
   criterios.forEach(([rotulo, texto], i) =>
     p.push(
@@ -521,9 +556,9 @@ function corpoLicenciamento(
 
   // VII. Gestão, monitorização e controlo
   p.push(seccao(7, "Gestão, monitorização e controlo"));
-  const comDisponibilidadeVII = c.disponibilidade.ligada && aplicabilidade("disponibilidade", pedido).aplica;
+  const comDisponibilidadeVII = disponibilidadeMedida(pedido);
   const instrumentos = [
-    ...(c.suporte.ligada ? ["os tempos máximos de resposta e de resolução dos incidentes"] : []),
+    ...(slaAplica(pedido) ? ["os tempos máximos de resposta e de resolução dos incidentes"] : []),
     ...(comDisponibilidadeVII ? ["a disponibilidade mensal do serviço"] : []),
     ...(c.prazo.ligada ? ["o prazo de disponibilização das licenças"] : []),
   ];
@@ -535,13 +570,12 @@ function corpoLicenciamento(
         (c.penalizacoes.ligada ? ", aplicando, em caso de incumprimento, as penalizações aí previstas." : "."),
     ),
   );
-  if (c.suporte.ligada || comDisponibilidadeVII) {
+  const relatorio = conteudoDoRelatorioMensal(pedido);
+  if (relatorio.length > 0) {
     p.push(
       paragrafo(
-        "O adjudicatário remete ao gestor do contrato, até ao 5.º dia útil do mês seguinte, um relatório mensal dos " +
-          "incidentes registados, com os tempos de resposta e de resolução" +
-          (comDisponibilidadeVII ? " e a disponibilidade apurada" : "") +
-          ".",
+        "O adjudicatário remete ao gestor do contrato, até ao 5.º dia útil do mês seguinte, um relatório mensal com " +
+          `${enumerar(relatorio)}.`,
       ),
     );
   }

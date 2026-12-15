@@ -292,3 +292,41 @@ describe("manifestação do licenciamento — convite, níveis de serviço e pre
     expect(texto).toContain("No preço global, a quantidade indica a dimensão da licença");
   });
 });
+
+describe("manifestação do licenciamento — textos que seguem as condições ligadas", () => {
+  async function texto(pedido: PedidoLicenciamento): Promise<string> {
+    const zip = await JSZip.loadAsync(await (await gerarManifestacaoLicenciamentoBlob(pedido, QUANDO)).arrayBuffer());
+    return (await zip.file("word/document.xml")!.async("string")).replace(/<[^>]+>/g, "");
+  }
+
+  it("sem SLA nem penalizações, não fala de tempos de resposta nem de penalizações", async () => {
+    const base = exemplo();
+    const t = await texto({
+      ...base,
+      condicoes: {
+        ...base.condicoes,
+        sla: { ...base.condicoes.sla, ligada: false },
+        penalizacoes: { ...base.condicoes.penalizacoes, ligada: false },
+      },
+    });
+    expect(t).not.toContain("tempos máximos de resposta");
+    expect(t).not.toContain("tempos de resposta e de resolução");
+    expect(t).not.toContain("penalizações associadas");
+    expect(t).toContain("incumprimento das condições do suporte técnico");
+  });
+
+  it("com SLA e penalizações, fala dos níveis de serviço, das penalizações e do relatório de incidentes", async () => {
+    const base = exemplo();
+    const t = await texto({
+      ...base,
+      condicoes: {
+        ...base.condicoes,
+        sla: { ...base.condicoes.sla, ligada: true },
+        penalizacoes: { ...base.condicoes.penalizacoes, ligada: true },
+      },
+    });
+    expect(t).toContain("tempos máximos de resposta e de resolução dos incidentes");
+    expect(t).toContain("níveis de serviço com penalizações associadas");
+    expect(t).toContain("os incidentes registados, com os tempos de resposta e de resolução");
+  });
+});
